@@ -1,12 +1,13 @@
 /// <reference lib="webworker" />
 
 import { zipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
 import { GlobalWorkerOptions, getDocument } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?url";
 
 import { parsePageRange } from "../pdf/pdf";
-import { outputNameForPages, type ImagePdfLayout, type PdfImageMode } from "./pdf-image";
+import { outputNameForPages, type ImageCompression, type ImagePageOrientation, type ImagePdfLayout, type PdfImageMode } from "./pdf-image";
+
+import { buildImagePdf } from "./image-pdf";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -14,10 +15,12 @@ type ConvertRequest = {
   type: "convert";
   id: number;
   mode: PdfImageMode;
-  files: { name: string; type: string; bytes: ArrayBuffer }[];
+  files: { name: string; type: string; bytes: ArrayBuffer; rotation: number }[];
   range: string;
   scale: number;
   layout: ImagePdfLayout;
+  compression: ImageCompression;
+  orientation: ImagePageOrientation;
 };
 type Request = ConvertRequest | { type: "cancel"; id: number };
 
@@ -118,47 +121,12 @@ async function pdfToImages(request: ConvertRequest) {
 }
 
 async function imagesToPdf(request: ConvertRequest) {
-  const document = await PDFDocument.create();
-  for (let index = 0; index < request.files.length; index += 1) {
-    if (cancelled.has(request.id)) throw new DOMException("Cancelled", "AbortError");
-    const file = request.files[index];
-    const bytes = new Uint8Array(file.bytes);
-    const image =
-      file.type === "image/png"
-        ? await document.embedPng(bytes)
-        : await document.embedJpg(bytes);
-    const original = image.scale(1);
-    const pageSize: [number, number] =
-      request.layout === "a4"
-        ? [595.28, 841.89]
-        : [
-            Math.min(original.width, 14_400),
-            Math.min(original.height, 14_400),
-          ];
-    const page = document.addPage(pageSize);
-    const margin = request.layout === "a4" ? 36 : 0;
-    const scale = Math.min(
-      (pageSize[0] - margin * 2) / original.width,
-      (pageSize[1] - margin * 2) / original.height,
-      request.layout === "a4" ? Number.POSITIVE_INFINITY : 1,
-    );
-    const width = original.width * scale;
-    const height = original.height * scale;
-    page.drawImage(image, {
-      x: (pageSize[0] - width) / 2,
-      y: (pageSize[1] - height) / 2,
-      width,
-      height,
-    });
-    post({
-      type: "progress",
-      id: request.id,
-      completed: index + 1,
-      total: request.files.length,
-    });
-    await yieldToMessages();
-  }
-  const saved = await document.save();
+  const saved = await buildImagePdf(
+    request.files, request.layout, request.compression,
+    (completed, total) => post({ type: "progress", id: request.id, completed, total }),
+    () => cancelled.has(request.id),
+    request.orientation,
+  );
   const buffer = saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength);
   post(
     {

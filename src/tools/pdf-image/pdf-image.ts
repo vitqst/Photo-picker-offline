@@ -1,4 +1,6 @@
 export type PdfImageMode = "pdf-to-image" | "image-to-pdf";
+export type ImageCompression = "off" | "balanced" | "small";
+export type ImagePageOrientation = "portrait" | "landscape";
 export type ImagePdfLayout = "original" | "a4";
 
 export const MAX_CONVERSION_BYTES = 100 * 1024 * 1024;
@@ -45,3 +47,26 @@ export function outputNameForPages(pages: number[]) {
     : { name: "pdf-pages.zip", mimeType: "application/zip" };
 }
 
+
+
+/** Image dimensions include camera orientation, before the user's rotation. */
+export function imagePdfGeometry(
+  width: number, height: number, rotation: number,
+  layout: ImagePdfLayout, orientation: ImagePageOrientation,
+) {
+  const quarterTurn = rotation % 180 !== 0;
+  const visibleSize = orientation === "landscape" ? [841.89, 595.28] : [595.28, 841.89];
+  const rawWidth = layout === "a4"
+    ? visibleSize[quarterTurn ? 1 : 0] : Math.min(width, 14_400);
+  const rawHeight = layout === "a4"
+    ? visibleSize[quarterTurn ? 0 : 1] : Math.min(height, 14_400);
+  const margin = layout === "a4" ? 36 : 0;
+  const scale = Math.min((rawWidth - margin * 2) / width,
+    (rawHeight - margin * 2) / height, layout === "a4" ? Infinity : 1);
+  return {
+    rawWidth, rawHeight, scale,
+    pageWidth: quarterTurn ? rawHeight : rawWidth,
+    pageHeight: quarterTurn ? rawWidth : rawHeight,
+    imageWidth: width * scale, imageHeight: height * scale,
+  };
+}

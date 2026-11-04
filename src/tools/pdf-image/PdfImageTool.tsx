@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { ToolActions, ToolPanel, ToolWorkspace } from "../../components/tool/ToolWorkspace";
 import type { ToolComponentProps } from "../../registry/types";
 import {
+  imagePdfGeometry,
+  type ImagePageOrientation,
+  type ImageCompression,
   type ImagePdfLayout,
   type PdfImageMode,
   validateImageFiles,
@@ -21,6 +24,22 @@ const copy = {
     range: "Page range",
     rangeHint: "Examples: 1-3, 5, last. Up to 50 pages.",
     scale: "Render scale",
+    preview: "Page preview and order",
+    orientation: "Page orientation",
+    portrait: "Portrait",
+    landscape: "Landscape",
+    moveUp: (name: string) => `Move ${name} up`,
+    moveDown: (name: string) => `Move ${name} down`,
+    up: "Move up",
+    down: "Move down",
+    orderHint: "Pages are exported in the order shown. Use the arrows to change their order.",
+    moved: (name: string, page: number) => `${name} moved to page ${page}.`,
+    rotate: (name: string) => `Rotate ${name} clockwise`,
+    compression: "Image compression",
+    off: "Off — original quality",
+    balanced: "Balanced",
+    small: "Smaller file",
+    compressionHint: "Compression reduces resolution and converts images to JPEG. Transparent areas become white. File size savings vary by image.",
     layout: "PDF page layout",
     original: "Original image size",
     a4: "A4 contain",
@@ -47,6 +66,22 @@ const copy = {
     range: "Phạm vi trang",
     rangeHint: "Ví dụ: 1-3, 5, last. Tối đa 50 trang.",
     scale: "Tỷ lệ kết xuất",
+    preview: "Xem trước và sắp xếp trang",
+    orientation: "Hướng trang",
+    portrait: "Dọc",
+    landscape: "Ngang",
+    moveUp: (name: string) => `Di chuyển ${name} lên`,
+    moveDown: (name: string) => `Di chuyển ${name} xuống`,
+    up: "Lên",
+    down: "Xuống",
+    orderHint: "Các trang được xuất theo thứ tự hiển thị. Dùng các mũi tên để đổi thứ tự.",
+    moved: (name: string, page: number) => `Đã chuyển ${name} đến trang ${page}.`,
+    rotate: (name: string) => `Xoay ${name} theo chiều kim đồng hồ`,
+    compression: "Nén ảnh",
+    off: "Tắt — chất lượng gốc",
+    balanced: "Cân bằng",
+    small: "Tệp nhỏ hơn",
+    compressionHint: "Nén giảm độ phân giải và chuyển ảnh sang JPEG. Vùng trong suốt sẽ thành màu trắng. Mức giảm dung lượng tùy thuộc vào ảnh.",
     layout: "Bố cục trang PDF",
     original: "Kích thước ảnh gốc",
     a4: "Vừa trong A4",
@@ -74,6 +109,12 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
   const t = copy[locale];
   const [mode, setMode] = useState<PdfImageMode>("pdf-to-image");
   const [files, setFiles] = useState<File[]>([]);
+  const [order, setOrder] = useState<number[]>([]);
+  const [dimensions, setDimensions] = useState<Record<number, { width: number; height: number }>>({});
+  const [orientation, setOrientation] = useState<ImagePageOrientation>("portrait");
+  const [rotations, setRotations] = useState<number[]>([]);
+  const [compression, setCompression] = useState<ImageCompression>("off");
+  const [previews, setPreviews] = useState<string[]>([]);
   const [range, setRange] = useState("");
   const [scale, setScale] = useState(1.5);
   const [layout, setLayout] = useState<ImagePdfLayout>("a4");
@@ -84,6 +125,14 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
   const workerRef = useRef<Worker | null>(null);
   const urlRef = useRef("");
   const operationRef = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const urls = mode === "image-to-pdf"
+      ? files.map((file) => URL.createObjectURL(file)) : [];
+    setPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files, mode]);
 
   const revoke = () => {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -95,6 +144,7 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
     workerRef.current = null;
   };
   useEffect(() => () => {
+    operationRef.current += 1;
     terminate();
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
   }, []);
@@ -105,6 +155,12 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
     revoke();
     setMode(nextMode);
     setFiles([]);
+    setRotations([]);
+    setOrder([]);
+    setDimensions({});
+    setOrientation("portrait");
+    setCompression("off");
+    if (inputRef.current) inputRef.current.value = "";
     setRange("");
     setScale(1.5);
     setLayout("a4");
@@ -130,10 +186,11 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
     setStatus(t.processing);
     try {
       const entries = await Promise.all(
-        files.map(async (file) => ({
-          name: file.name,
-          type: file.type,
-          bytes: await file.arrayBuffer(),
+        (mode === "image-to-pdf" ? order : files.map((_, index) => index)).map(async (index) => ({
+          rotation: rotations[index] ?? 0,
+          name: files[index].name,
+          type: files[index].type,
+          bytes: await files[index].arrayBuffer(),
         })),
       );
       if (operationRef.current !== id) return;
@@ -143,11 +200,12 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
       workerRef.current = worker;
       worker.onmessage = (event: MessageEvent<Response>) => {
         const response = event.data;
-        if (response.id !== id) return;
+        if (response.id !== id || operationRef.current !== id) return;
         if (response.type === "progress") {
           setStatus(t.progress(response.completed, response.total));
           return;
         }
+        terminate();
         setRunning(false);
         if (response.type === "result") {
           const url = URL.createObjectURL(
@@ -164,15 +222,19 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
         }
       };
       worker.onerror = () => {
+        if (operationRef.current !== id) return;
+        terminate();
         setRunning(false);
         setStatus("");
         setError(t.failed);
       };
       worker.postMessage(
-        { type: "convert", id, mode, files: entries, range, scale, layout },
+        { type: "convert", id, mode, files: entries, range, scale, layout, compression, orientation },
         entries.map((entry) => entry.bytes),
       );
     } catch (cause) {
+      if (operationRef.current !== id) return;
+      terminate();
       setRunning(false);
       setStatus("");
       setError(cause instanceof Error ? cause.message : t.failed);
@@ -183,7 +245,7 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
     <ToolWorkspace title={t.title} description={t.description}>
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[420px_1fr]">
         <ToolPanel title={t.settings}>
-          <fieldset className="flex gap-4">
+          <fieldset disabled={running} className="flex gap-4">
             <legend className="sr-only">{t.settings}</legend>
             {(["pdf-to-image", "image-to-pdf"] as const).map((value) => (
               <label key={value} className="flex items-center gap-2 text-sm">
@@ -201,11 +263,25 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
             {mode === "pdf-to-image" ? t.pdfFile : t.images}
             <input
               aria-label={mode === "pdf-to-image" ? t.pdfFile : t.images}
+              ref={inputRef}
+              disabled={running}
               type="file"
               accept={mode === "pdf-to-image" ? ".pdf,application/pdf" : "image/png,image/jpeg"}
               multiple={mode === "image-to-pdf"}
               onChange={(event) => {
-                setFiles(Array.from(event.target.files ?? []));
+                const selected = Array.from(event.target.files ?? []);
+                try {
+                  if (mode === "image-to-pdf" && selected.length) validateImageFiles(selected);
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : t.failed);
+                  event.target.value = "";
+                  return;
+                }
+                setFiles(selected);
+                setOrder(selected.map((_, index) => index));
+                setDimensions({});
+                setRotations(selected.map(() => 0));
+                setStatus("");
                 setError("");
                 revoke();
               }}
@@ -227,25 +303,94 @@ export default function PdfImageTool({ locale }: ToolComponentProps) {
               </label>
             </>
           ) : (
+            <>
             <label className="mt-4 block text-xs font-semibold text-[var(--vt-text-2)]">
               {t.layout}
-              <select aria-label={t.layout} value={layout} onChange={(event) => setLayout(event.target.value as ImagePdfLayout)} className="mt-1.5 w-full rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-0)] px-3 py-2 text-sm">
+              <select disabled={running} aria-label={t.layout} value={layout} onChange={(event) => { setLayout(event.target.value as ImagePdfLayout); revoke(); setStatus(""); }} className="mt-1.5 w-full rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-0)] px-3 py-2 text-sm">
                 <option value="a4">{t.a4}</option><option value="original">{t.original}</option>
               </select>
             </label>
+            {layout === "a4" ? (
+              <label className="mt-4 block text-xs font-semibold text-[var(--vt-text-2)]">
+                {t.orientation}
+                <select disabled={running} aria-label={t.orientation} value={orientation} onChange={(event) => { setOrientation(event.target.value as ImagePageOrientation); revoke(); setStatus(""); }} className="mt-1.5 w-full rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-0)] px-3 py-2 text-sm">
+                  <option value="portrait">{t.portrait}</option>
+                  <option value="landscape">{t.landscape}</option>
+                </select>
+              </label>
+            ) : null}
+            <label className="mt-4 block text-xs font-semibold text-[var(--vt-text-2)]">
+              {t.compression}
+              <select disabled={running} aria-label={t.compression} value={compression} onChange={(event) => { setCompression(event.target.value as ImageCompression); revoke(); setStatus(""); }} className="mt-1.5 w-full rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-0)] px-3 py-2 text-sm">
+                <option value="off">{t.off}</option>
+                <option value="balanced">{t.balanced}</option>
+                <option value="small">{t.small}</option>
+              </select>
+              <span className="mt-2 block font-normal leading-5 text-[var(--vt-text-3)]">{t.compressionHint}</span>
+            </label>
+            </>
           )}
           <p className="mt-4 text-xs text-[var(--vt-text-3)]">{t.privacy}</p>
           {error ? <p role="alert" className="mt-3 rounded-lg border border-[var(--vt-red)]/40 p-3 text-xs text-[var(--vt-red)]">{error}</p> : null}
           <ToolActions>
             <button type="button" onClick={() => void convert()} disabled={running} className="rounded-lg bg-[var(--vt-accent)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{t.convert}</button>
-            <button type="button" onClick={() => workerRef.current?.postMessage({ type: "cancel", id: operationRef.current })} disabled={!running} className="rounded-lg border border-[var(--vt-border-2)] px-3 py-2 text-xs font-semibold disabled:opacity-50">{t.cancel}</button>
+            <button type="button" onClick={() => { operationRef.current += 1; terminate(); setRunning(false); setStatus(""); }} disabled={!running} className="rounded-lg border border-[var(--vt-border-2)] px-3 py-2 text-xs font-semibold disabled:opacity-50">{t.cancel}</button>
             <button type="button" onClick={() => reset()} className="rounded-lg border border-[var(--vt-border-2)] px-3 py-2 text-xs font-semibold">{t.reset}</button>
           </ToolActions>
         </ToolPanel>
+        <div className="min-w-0 space-y-4">
+        {mode === "image-to-pdf" && files.length > 0 ? (
+          <ToolPanel title={t.preview}>
+            <p className="mb-4 text-xs leading-5 text-[var(--vt-text-3)]">{t.orderHint}</p>
+            <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {order.map((index, position) => {
+                const file = files[index];
+                const size = dimensions[index] ?? { width: 1, height: 1 };
+                const geometry = imagePdfGeometry(size.width, size.height, rotations[index] ?? 0, layout, orientation);
+                const previewWidth = Math.min(240 * geometry.pageWidth / geometry.pageHeight, 360);
+                return (
+                <li key={index} className="min-w-0">
+                  <div className="flex min-h-64 items-center justify-center rounded-lg bg-[var(--vt-bg-0)] p-2">
+                    <div className="relative overflow-hidden border border-[var(--vt-border)] bg-white shadow-sm" style={{ aspectRatio: `${geometry.pageWidth} / ${geometry.pageHeight}`, width: `min(100%, ${previewWidth}px)` }}>
+                      <img src={previews[index]} alt={file.name} onLoad={(event) => {
+                        const image = event.currentTarget;
+                        setDimensions((values) => ({ ...values, [index]: { width: image.naturalWidth, height: image.naturalHeight } }));
+                      }} className="absolute left-1/2 top-1/2 max-w-none object-contain" style={{
+                        width: `${100 * geometry.imageWidth / geometry.pageWidth}%`,
+                        height: `${100 * geometry.imageHeight / geometry.pageHeight}%`,
+                        translate: "-50% -50%",
+                        transform: `rotate(${rotations[index] ?? 0}deg)`,
+                      }} />
+                    </div>
+                  </div>
+                  <p className="mt-2 break-all text-xs text-[var(--vt-text-2)]">{position + 1}. {file.name}</p>
+                  <ToolActions>
+                  <button type="button" disabled={running} aria-label={t.rotate(file.name)} onClick={() => {
+                    setRotations((values) => values.map((value, position) => position === index ? (value + 90) % 360 : value));
+                    revoke(); setStatus("");
+                  }} className="mt-2 rounded-lg border border-[var(--vt-border-2)] px-3 py-2 text-xs disabled:opacity-50">↻ 90°</button>
+                  {([-1, 1] as const).map((direction) => (
+                    <button key={direction} type="button" disabled={running || position + direction < 0 || position + direction >= order.length}
+                      aria-label={direction === -1 ? t.moveUp(file.name) : t.moveDown(file.name)}
+                      onClick={() => {
+                        const next = [...order];
+                        [next[position], next[position + direction]] = [next[position + direction], next[position]];
+                        setOrder(next); revoke(); setStatus(t.moved(file.name, position + direction + 1));
+                      }} className="disabled:opacity-50">
+                      {direction === -1 ? `↑ ${t.up}` : `↓ ${t.down}`}
+                    </button>
+                  ))}
+                  </ToolActions>
+                </li>
+              ); })}
+            </ol>
+          </ToolPanel>
+        ) : null}
         <ToolPanel title={t.result}>
           {status ? <p role="status" aria-live="polite" className="text-sm">{status}</p> : <p className="text-sm text-[var(--vt-text-3)]">{t.empty}</p>}
           {result.url ? <a href={result.url} download={result.name} className="mt-4 inline-flex rounded-lg bg-[var(--vt-accent)] px-3 py-2 text-xs font-bold text-white">{t.download(result.name)}</a> : null}
         </ToolPanel>
+        </div>
       </div>
     </ToolWorkspace>
   );

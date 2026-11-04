@@ -37,3 +37,18 @@ describe("PDF and image input rules", () => {
   });
 });
 
+
+describe("PDF page preview geometry", () => {
+  it("keeps portrait/landscape page shape independent of image rotation", async () => {
+    const { imagePdfGeometry } = await import("./pdf-image");
+    const portrait = imagePdfGeometry(800, 400, 90, "a4", "portrait");
+    expect(portrait.pageWidth).toBeCloseTo(595.28);
+    expect(portrait.pageHeight).toBeCloseTo(841.89);
+    const landscape = imagePdfGeometry(800, 400, 90, "a4", "landscape");
+    expect(landscape.pageWidth).toBeCloseTo(841.89);
+    expect(landscape.pageHeight).toBeCloseTo(595.28);
+    expect(landscape.imageWidth).toBeLessThanOrEqual(landscape.pageHeight - 72);
+    expect(landscape.imageHeight).toBeLessThanOrEqual(landscape.pageWidth - 72);
+    expect(imagePdfGeometry(800, 400, 90, "original", "portrait")).toMatchObject({pageWidth:400,pageHeight:800,imageWidth:800,imageHeight:400});
+  });
+});
