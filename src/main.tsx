@@ -17,9 +17,7 @@ createRoot(root).render(
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Offline support is progressive; the app remains usable if registration is blocked.
-    });
+  void navigator.serviceWorker.register("/sw.js").catch(() => {
+    // The application still works when the browser blocks service workers.
   });
 }

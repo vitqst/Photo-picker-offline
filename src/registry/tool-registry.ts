@@ -133,6 +133,10 @@ export const toolRegistry = [
     load: () => import("../tools/pdf-image"),
   },
   {
+    ...catalogEntry("ebook-reader"),
+    load: () => import("../tools/ebook-reader"),
+  },
+  {
     ...catalogEntry("sheets"),
     load: () => import("../tools/sheets"),
   },

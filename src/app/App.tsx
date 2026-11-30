@@ -134,11 +134,9 @@ function Header({ locale, onLocale, onHome, onOpenPalette }: HeaderProps) {
         <button
           type="button"
           onClick={onLocale}
-          aria-label={t.languageAction}
-          className="h-[34px] w-[65px] rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-2)] px-1 font-mono text-[12px] font-semibold text-[var(--vt-text)] hover:border-[var(--vt-accent)]"
+          className="h-[34px] min-w-[65px] rounded-lg border border-[var(--vt-border)] bg-[var(--vt-bg-2)] px-2 font-mono text-[12px] font-semibold text-[var(--vt-text)] hover:border-[var(--vt-accent)]"
         >
-          {locale.toUpperCase()} <span className="text-[var(--vt-text-3)]">→</span>
-          {locale === "vi" ? "EN" : "VI"}
+          {t.languageAction}
         </button>
         <button
           type="button"

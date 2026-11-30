@@ -5,3 +5,6 @@ dist/
 .worktrees/
 .firebaserc
 .firebase/
+
+/playwright-report/
+/test-results/
