@@ -143,10 +143,7 @@ export default function EpubView({
       doc.addEventListener("click", (click) => {
         if (click.defaultPrevented || doc.getSelection()?.toString() ||
             (click.target as Element | null)?.closest?.("a,button")) return;
-        const width = doc.defaultView?.innerWidth ?? 0;
-        if (click.clientX < width * 0.2) void element.goLeft().catch(() => setError(true));
-        else if (click.clientX > width * 0.8) void element.goRight().catch(() => setError(true));
-        else immersionRef.current.reveal();
+        immersionRef.current.reveal();
       });
     };
     element.addEventListener("external-link", (event) => {

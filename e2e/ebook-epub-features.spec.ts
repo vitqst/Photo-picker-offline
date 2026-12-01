@@ -57,7 +57,17 @@ test("keeps a colored highlight and bookmark note after reloading", async ({ pag
   await page.getByRole("button", { name: "Bookmark position" }).click();
   await page.getByRole("textbox", { name: "Note Bookmark" }).fill("Return here");
   await page.getByRole("listitem", { name: "Bookmark" }).getByRole("button", { name: "Save note" }).click();
-  await expect(page.getByRole("listitem", { name: "Bookmark" }).getByRole("button", { name: "Save note" })).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => new Promise<string | undefined>((resolve, reject) => {
+    const open = indexedDB.open("ebook-reader");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const annotations = db.transaction("annotations", "readonly").objectStore("annotations").getAll();
+      db.close();
+      annotations.onerror = () => reject(annotations.error);
+      annotations.onsuccess = () => resolve(annotations.result.find((item) => item.type === "bookmark")?.note);
+    };
+  }))).toBe("Return here");
   await page.reload();
   await expect(chapter.getByText("Trăm năm", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Annotations" }).click();
@@ -134,4 +144,34 @@ test("processes a shared EPUB offline through the service worker", async ({ page
   }, bytes);
   await expect(page.frameLocator("iframe[title='Book chapter']").getByText("Trăm năm", { exact: false })).toBeVisible();
   await expect(page).toHaveURL(/#book=[a-f0-9]{64}$/);
+});
+
+test("chapter edge clicks leave page turns to the keyboard and buttons", async ({ page }) => {
+  const chapter = await read(page);
+  const calls = await page.locator("foliate-view").evaluateHandle((element) => {
+    const reader = element as HTMLElement & { goLeft(): Promise<void>; goRight(): Promise<void> };
+    const state = { turns: [] as string[], completion: Promise.resolve() };
+    for (const direction of ["goLeft", "goRight"] as const) {
+      const turn = reader[direction].bind(reader);
+      reader[direction] = () => {
+        state.turns.push(direction);
+        state.completion = turn();
+        return state.completion;
+      };
+    }
+    return state;
+  });
+  const frame = await page.locator("iframe[title='Book chapter']").boundingBox();
+  expect(frame).not.toBeNull();
+  for (const edge of [0.1, 0.9]) {
+    await page.mouse.click(frame!.x + edge * frame!.width, frame!.y + frame!.height / 2);
+  }
+  expect(await calls.evaluate(({ turns }) => turns)).toEqual([]);
+  await expect(chapter.getByText("Trăm năm", { exact: false })).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await calls.evaluate(({ completion }) => completion);
+  await expect(chapter.getByText("Trải qua", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(chapter.getByText("Trăm năm", { exact: false })).toBeVisible();
 });
