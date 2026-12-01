@@ -34,6 +34,7 @@
 - [Favicon Set](favicon.md) — cancellable local icon resizing and ZIP packaging.
 - [Merge / Split PDF](pdf.md) — ordered merge, page extraction, and rotation.
 - [PDF ↔ Image](pdf-image.md) — local PDF rendering and image-to-PDF conversion.
+- [Ebook Reader](ebook-reader.md) — offline reading and a private local library.
 - [CSV ↔ XLSX](sheets.md) — bounded spreadsheet conversion and preview.
 - [Zip / Unzip](zip.md) — archive creation and preflighted safe extraction.
 - [File Checksum](checksum.md) — chunked calculation and checksum verification.
@@ -46,4 +47,4 @@
 
 ## Catalog coverage
 
-All 41 catalog tools have a shipped product specification and lazy route.
+All 42 catalog tools have a shipped product specification and lazy route.

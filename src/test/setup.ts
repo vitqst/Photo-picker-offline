@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 Object.assign(globalThis, { jest: vi });
-Object.defineProperty(window, "scrollTo", {
+if (typeof window !== "undefined") Object.defineProperty(window, "scrollTo", {
   configurable: true,
   value: vi.fn(),
 });

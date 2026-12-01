@@ -395,6 +395,14 @@ export const toolCatalog = [
     "ready",
   ),
   tool(
+    "ebook-reader",
+    "files",
+    text("Ebook reader", "Đọc sách điện tử"),
+    text("Read EPUB books offline and keep a private library on this device.", "Đọc sách EPUB ngoại tuyến và lưu thư viện riêng trên thiết bị."),
+    { en: ["epub", "ebook", "offline", "library"], vi: ["epub", "sách", "ngoại tuyến", "thư viện"] },
+    "ready",
+  ),
+  tool(
     "sheets",
     "files",
     text("CSV ↔ XLSX", "CSV ↔ XLSX"),

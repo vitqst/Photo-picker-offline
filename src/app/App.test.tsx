@@ -108,7 +108,7 @@ describe("tool platform shell", () => {
     expect(screen.getByText("Không theo dõi")).toBeInTheDocument();
     expect(screen.getByText("Không quảng cáo")).toBeInTheDocument();
     expect(screen.getByText("Kiểm chứng được")).toBeInTheDocument();
-    expect(screen.getByText(/41 công cụ/i)).toBeInTheDocument();
+    expect(screen.getByText(/42 công cụ/i)).toBeInTheDocument();
   });
 
   it("opens a registry-driven static group hub", () => {
@@ -260,7 +260,7 @@ describe("tool platform shell", () => {
     }
   });
 
-  it("shows all five offline-ready Files & Documents tools on its group hub", () => {
+  it("shows all six offline-ready Files & Documents tools on its group hub", () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("link", { name: /files & documents/i }));
@@ -269,13 +269,14 @@ describe("tool platform shell", () => {
     expect(
       screen.getByRole("heading", { name: /files & documents/i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Works offline")).toHaveLength(5);
+    expect(screen.getAllByText("Works offline")).toHaveLength(6);
   });
 
   it("opens every Files & Documents tool from its stable direct route", async () => {
     const routes = [
       ["/tools/pdf", "Merge / split PDF"],
       ["/tools/pdf-image", "PDF ↔ image"],
+      ["/tools/ebook-reader", "Ebook reader"],
       ["/tools/sheets", "CSV ↔ XLSX"],
       ["/tools/zip", "Zip / unzip"],
       ["/tools/checksum", "File checksum"],

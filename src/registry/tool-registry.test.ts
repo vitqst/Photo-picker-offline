@@ -37,6 +37,7 @@ describe("tool registry", () => {
     "favicon",
     "pdf",
     "pdf-image",
+    "ebook-reader",
     "sheets",
     "zip",
     "checksum",
@@ -49,9 +50,9 @@ describe("tool registry", () => {
     "photo-collage",
   ];
 
-  it("uses the tool catalog as metadata source for all 41 advertised tools", () => {
+  it("uses the tool catalog as metadata source for all 42 advertised tools", () => {
     expect(toolCatalog.map((tool) => tool.id)).toEqual(advertisedIds);
-    expect(plannedToolCount).toBe(41);
+    expect(plannedToolCount).toBe(42);
     expect(groupCatalog.flatMap((group) => group.tools.map((tool) => tool.id))).toEqual(
       advertisedIds,
     );
@@ -195,7 +196,7 @@ describe("tool registry", () => {
   });
 
   it("exposes implemented Files & Documents tools as lazy routes", () => {
-    const readyFileIds = ["pdf", "pdf-image", "sheets", "zip", "checksum"];
+    const readyFileIds = ["pdf", "pdf-image", "ebook-reader", "sheets", "zip", "checksum"];
     const readyFileTools = toolRegistry.filter((tool) => tool.group === "files");
 
     expect(readyFileTools.map((tool) => tool.id)).toEqual(readyFileIds);

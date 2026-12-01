@@ -1,0 +1,119 @@
+.reading-settings {
+  position: relative;
+  z-index: 90;
+}
+
+.reading-settings .reading-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 50%);
+}
+
+.reading-settings .reading-settings-position {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.reading-settings .reading-settings-panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(24rem, 100%);
+  min-block-size: 0;
+  border-inline-start: 1px solid var(--vt-border-2);
+  background: var(--vt-bg-1);
+  color: var(--vt-text);
+  box-shadow: 0 0 2rem rgb(0 0 0 / 25%);
+}
+
+.reading-settings .reading-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem .75rem;
+  border-block-end: 1px solid var(--vt-border);
+}
+
+.reading-settings .reading-settings-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.reading-settings .reading-settings-controls {
+  display: grid;
+  gap: .9rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.reading-settings .reading-settings-controls > label {
+  display: grid;
+  gap: .35rem;
+}
+
+.reading-settings :is(button, select) {
+  min-block-size: 2.75rem;
+  padding: .4rem .65rem;
+  border: 1px solid var(--vt-border-2);
+  border-radius: .45rem;
+  background: var(--vt-bg-2);
+  color: inherit;
+}
+
+.reading-settings :is(button, select, input):focus-visible {
+  outline: 2px solid var(--vt-accent);
+  outline-offset: 3px;
+}
+
+.reading-settings input {
+  accent-color: var(--vt-accent);
+}
+
+.reading-settings .reading-settings-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: .65rem;
+}
+
+.reading-settings .reading-settings-range span {
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-settings .reading-settings-range input {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  min-block-size: 2rem;
+  margin: 0;
+}
+
+.reading-settings .reading-settings-controls > .reading-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-block-size: 2.75rem;
+}
+
+.reading-settings .reading-settings-toggle input {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  flex: none;
+}
+
+@media (max-width: 40rem) {
+  .reading-settings .reading-settings-position {
+    align-items: flex-end;
+  }
+
+  .reading-settings .reading-settings-panel {
+    inline-size: 100%;
+    max-block-size: min(85dvh, 44rem);
+    border: 1px solid var(--vt-border-2);
+    border-block-end: 0;
+    border-radius: .9rem .9rem 0 0;
+  }
+}

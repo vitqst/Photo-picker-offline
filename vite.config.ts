@@ -1,7 +1,10 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { defineConfig } from "vitest/config";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { configDefaults, defineConfig } from "vitest/config";
+
+import firebase from "./firebase.json";
 
 import { groupCatalog } from "./src/registry/group-catalog";
 import { toolCatalog } from "./src/registry/tool-catalog";
@@ -73,6 +76,35 @@ function registryArtifacts() {
           await writeFile(`${routeDirectory}/index.html`, staticPage, "utf8");
         }),
       );
+      type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?: string[]; assets?: string[] };
+      const manifest: Record<string, Chunk> = JSON.parse(await readFile("dist/.vite/manifest.json", "utf8"));
+      const precache = new Set(["/", "/tools/ebook-reader", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"]);
+      const visited = new Set<string>();
+      const addChunk = (key: string, dynamic: boolean) => {
+        const chunk = manifest[key];
+        if (!chunk || visited.has(key)) return;
+        visited.add(key);
+        for (const file of [chunk.file, ...chunk.css ?? [], ...chunk.assets ?? []]) precache.add(`/${file}`);
+        for (const dependency of chunk.imports ?? []) addChunk(dependency, dynamic);
+        if (dynamic) for (const dependency of chunk.dynamicImports ?? []) addChunk(dependency, true);
+      };
+      addChunk("index.html", false);
+      addChunk("src/tools/ebook-reader/index.ts", true);
+      for (const asset of await readdir("dist/assets")) {
+        if (/^(?:ingest|backup)\.worker-|\.woff2?$/.test(asset)) precache.add(`/assets/${asset}`);
+      }
+      const shareHandler = await readFile("src/tools/ebook-reader/file-entry-sw.js", "utf8");
+      const worker = (await readFile("public/sw.js", "utf8"))
+        .replace("// __EBOOK_SHARE_HANDLER__", () => shareHandler);
+      const hash = createHash("sha256").update(worker).update(JSON.stringify([...precache]));
+      for (const asset of ["manifest.webmanifest", "icon-192.png", "icon-512.png"]) {
+        hash.update(await readFile(`public/${asset}`));
+      }
+      const revision = hash.digest("hex").slice(0, 16);
+      await writeFile("dist/sw.js", worker
+        .replace("vit-tools-development", `vit-tools-${revision}`)
+        .replace('["/manifest.webmanifest"]', JSON.stringify([...precache])), "utf8");
+
     },
   };
 }
@@ -87,8 +119,13 @@ function escapeHtml(value: string) {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), registryArtifacts()],
+  build: { manifest: true },
+  preview: {
+    headers: Object.fromEntries(firebase.hosting.headers[0].headers.map(({ key, value }) => [key, value])),
+  },
   test: {
     environment: "jsdom",
+    exclude: [...configDefaults.exclude, "e2e/**"],
     globals: true,
     restoreMocks: true,
     setupFiles: ["./src/test/setup.ts"],

@@ -1,0 +1,55 @@
+.ebook-epub-annotations {
+  display: grid;
+  gap: .5rem;
+  overflow: auto;
+  padding: .75rem;
+  border: 1px solid var(--vt-border-2);
+  border-radius: .75rem;
+  background: var(--vt-bg-1);
+}
+
+.ebook-epub-annotation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+
+.ebook-epub-annotation-swatch::before {
+  display: inline-block;
+  width: .7em;
+  height: .7em;
+  margin-inline-end: .4em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: var(--epub-highlight-color);
+  content: "";
+}
+
+.ebook-epub-annotation-list {
+  display: grid;
+  gap: .625rem;
+}
+
+.ebook-epub-annotation-list > li {
+  display: grid;
+  gap: .35rem;
+  padding-block-start: .5rem;
+  border-block-start: 1px solid var(--vt-border-2);
+  overflow-wrap: anywhere;
+}
+
+.ebook-epub-annotation-list blockquote {
+  border-inline-start: 2px solid var(--vt-border-2);
+  padding-inline-start: .5rem;
+  white-space: pre-wrap;
+}
+
+.ebook-epub-annotation-list form {
+  display: grid;
+  gap: .35rem;
+}
+
+.ebook-epub-annotation-list textarea {
+  width: 100%;
+  resize: vertical;
+}
